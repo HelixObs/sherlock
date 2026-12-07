@@ -1,0 +1,271 @@
+{
+  "generated": "2026-12-05T00:00:00Z",
+  "nodes": [
+    {
+      "id": "observatory",
+      "name": "Observatory",
+      "kind": "site",
+      "summary": "The telescope site, where the instrument and its computers are.",
+      "sources": [
+        {
+          "kind": "wiki",
+          "ref": "https://wiki.example.org/Site_overview",
+          "title": "Wiki: Site overview"
+        }
+      ]
+    },
+    {
+      "id": "cloud",
+      "name": "Cloud",
+      "kind": "site",
+      "summary": "The cloud account that hosts the archive.",
+      "sources": [
+        {
+          "kind": "wiki",
+          "ref": "https://wiki.example.org/Archive",
+          "title": "Wiki: Archive"
+        }
+      ]
+    },
+    {
+      "id": "compute-cluster",
+      "name": "Compute cluster",
+      "kind": "cluster",
+      "runs_on": "observatory",
+      "summary": "The machines that run the real-time pipeline, managed as one Docker Swarm.",
+      "sources": [
+        {
+          "kind": "deploy-file",
+          "ref": "https://github.com/example-org/ops/blob/main/swarm/README.md",
+          "title": "ops: the Swarm"
+        }
+      ]
+    },
+    {
+      "id": "ingest-node",
+      "name": "ingest-node",
+      "kind": "host",
+      "runs_on": "observatory",
+      "summary": "Receives the instrument's data stream and writes it to the buffer.",
+      "runbook": "https://github.com/example-org/runbooks/blob/main/ingest-node.md",
+      "sources": [
+        {
+          "kind": "paper",
+          "ref": "https://arxiv.org/abs/0000.00000",
+          "title": "Instrument paper, section 3: data path"
+        }
+      ],
+      "flows_to": [
+        {
+          "target": "event-search",
+          "what": "buffered instrument data",
+          "sources": [
+            {
+              "kind": "paper",
+              "ref": "https://arxiv.org/abs/0000.00000",
+              "title": "Instrument paper, section 3: data path"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "event-search",
+      "name": "event-search",
+      "kind": "service",
+      "runs_on": "compute-cluster",
+      "summary": "Searches the buffered data for events and records each one it finds.",
+      "repo": "https://github.com/example-org/event-search",
+      "logs": [
+        "On the Swarm manager: `docker service logs --since 1h search_event-search`"
+      ],
+      "depends_on": [
+        {
+          "target": "event-db",
+          "why": "records each event",
+          "sources": [
+            {
+              "kind": "code",
+              "ref": "https://github.com/example-org/event-search/blob/main/search/db.py",
+              "title": "Code: recording events"
+            }
+          ]
+        }
+      ],
+      "flows_to": [
+        {
+          "target": "event-queue",
+          "what": "one task per event",
+          "sources": [
+            {
+              "kind": "code",
+              "ref": "https://github.com/example-org/event-search/blob/main/search/publish.py",
+              "title": "Code: publishing events"
+            }
+          ]
+        }
+      ],
+      "deployment": {
+        "framework": "docker-swarm",
+        "name": "search_event-search",
+        "stack": "search",
+        "start": "https://github.com/example-org/ops/blob/main/swarm/README.md#starting-stacks"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "https://github.com/example-org/event-search/blob/main/search/main.py",
+          "title": "Code: event-search main loop",
+          "checked": "2026-12-01"
+        },
+        {
+          "kind": "deploy-file",
+          "ref": "https://github.com/example-org/ops/blob/main/swarm/search.yml",
+          "title": "ops: search stack"
+        }
+      ]
+    },
+    {
+      "id": "event-search-classify",
+      "name": "classify",
+      "kind": "operation",
+      "runs_on": "event-search",
+      "summary": "Decides whether a candidate is a real event or interference.",
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "https://github.com/example-org/event-search/blob/main/search/classify.py",
+          "title": "Code: classify"
+        }
+      ]
+    },
+    {
+      "id": "event-db",
+      "name": "Event database",
+      "kind": "database",
+      "runs_on": "compute-cluster",
+      "summary": "PostgreSQL database of every event and what was done with it.",
+      "config": [
+        "https://github.com/example-org/ops/blob/main/swarm/db.yml"
+      ],
+      "deployment": {
+        "framework": "docker-swarm",
+        "name": "db_postgres",
+        "stack": "db"
+      },
+      "sources": [
+        {
+          "kind": "deploy-file",
+          "ref": "https://github.com/example-org/ops/blob/main/swarm/db.yml",
+          "title": "ops: database stack"
+        }
+      ]
+    },
+    {
+      "id": "event-queue",
+      "name": "Event queue",
+      "kind": "queue",
+      "runs_on": "compute-cluster",
+      "summary": "Work queue of events waiting to be archived.",
+      "deployment": {
+        "framework": "docker-swarm",
+        "name": "queue_redis",
+        "stack": "queue"
+      },
+      "flows_to": [
+        {
+          "target": "archiver",
+          "what": "events to archive",
+          "sources": [
+            {
+              "kind": "wiki",
+              "ref": "https://wiki.example.org/Archive#Archiver",
+              "title": "Wiki: Archive › Archiver"
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "kind": "code",
+          "ref": "https://github.com/example-org/event-search/blob/main/search/publish.py",
+          "title": "Code: publishing events"
+        }
+      ]
+    },
+    {
+      "id": "archiver",
+      "name": "archiver",
+      "kind": "service",
+      "runs_on": "compute-cluster",
+      "summary": "Copies each event's data to the archive and marks it archived.",
+      "depends_on": [
+        {
+          "target": "event-db",
+          "why": "marks events archived",
+          "sources": [
+            {
+              "kind": "wiki",
+              "ref": "https://wiki.example.org/Archive#Archiver",
+              "title": "Wiki: Archive › Archiver"
+            }
+          ]
+        },
+        {
+          "target": "object-store",
+          "why": "where the data goes",
+          "sources": [
+            {
+              "kind": "wiki",
+              "ref": "https://wiki.example.org/Archive#Archiver",
+              "title": "Wiki: Archive › Archiver"
+            }
+          ]
+        }
+      ],
+      "flows_to": [
+        {
+          "target": "object-store",
+          "what": "event data files",
+          "sources": [
+            {
+              "kind": "wiki",
+              "ref": "https://wiki.example.org/Archive#Archiver",
+              "title": "Wiki: Archive › Archiver"
+            },
+            {
+              "kind": "manual",
+              "title": "Confirmed by the archive owner, 2026-12-01"
+            }
+          ]
+        }
+      ],
+      "deployment": {
+        "framework": "docker-swarm",
+        "name": "archive_archiver",
+        "stack": "archive"
+      },
+      "review": "Whether it retries a failed copy is not documented; ask the archive owner.",
+      "sources": [
+        {
+          "kind": "wiki",
+          "ref": "https://wiki.example.org/Archive#Archiver",
+          "title": "Wiki: Archive › Archiver"
+        }
+      ]
+    },
+    {
+      "id": "object-store",
+      "name": "Object store",
+      "kind": "storage",
+      "runs_on": "cloud",
+      "summary": "Long-term storage for event data.",
+      "sources": [
+        {
+          "kind": "manual",
+          "title": "Confirmed by the archive owner, 2026-12-01"
+        }
+      ]
+    }
+  ]
+}

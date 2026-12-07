@@ -1,0 +1,47 @@
+# Sherlock as a systemd service, from a native Python install.
+# Installed by deploy/systemd/install.sh; see README.md next to this file.
+[Unit]
+Description=Sherlock troubleshooting assistant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+StateDirectory=sherlock
+Environment=SHERLOCK_DATA_DIR=/var/lib/sherlock
+Environment=KB_CACHE_PATH=/var/lib/sherlock/kb.sqlite3
+Environment=SHERLOCK_SITE_NOTES=/etc/sherlock/site.md
+Environment=TEAM_GRAPHS_FILE=/etc/sherlock/team-graphs.txt
+Environment=SHERLOCK_METRICS_ADDR=127.0.0.1
+EnvironmentFile=/etc/sherlock/site.env
+EnvironmentFile=/etc/sherlock/secrets.env
+# One file per GitHub owner, named after it, holding its token. Read at
+# start: restart after adding one.
+LoadCredential=github-tokens:/etc/sherlock/github-tokens
+Environment=GITHUB_TOKENS_DIR=%d/github-tokens
+ExecStart=/opt/sherlock/venv/bin/uvicorn sherlock.api.app:app --host 127.0.0.1 --port 8082
+Restart=on-failure
+RestartSec=5
+
+# Sherlock only needs outbound HTTPS and its own state directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

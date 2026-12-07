@@ -1,0 +1,10 @@
+# Team graphs Sherlock merges into the site graph, one team per line: its
+# name (lowercase, with dashes), then the URL of the graph.json its repo
+# publishes. Each team's repo is made from
+# https://github.com/HelixObs/team-graph-template; Sherlock reads a graph in a
+# private repo with the token for its owner (see deploy/secret.example.yaml).
+# After changing this file, apply the deployment again; /health shows each
+# team graph's state under team_graphs.
+#
+# name      graph
+# pipeline  https://github.com/example-org/pipeline-graph/releases/download/graph/graph.json

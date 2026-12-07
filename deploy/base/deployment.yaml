@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sherlock
+spec:
+  replicas: 1
+  # One pod: only one process may write the SQLite file and hold the Slack
+  # Socket Mode connection.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sherlock
+  template:
+    metadata:
+      labels:
+        app: sherlock
+    spec:
+      containers:
+        - name: sherlock
+          image: ghcr.io/helixobs/sherlock
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+              name: api
+            - containerPort: 9102
+              name: metrics
+          env:
+            - name: SHERLOCK_DATA_DIR
+              value: "/data"
+            - name: KB_CACHE_PATH
+              value: "/data/kb.sqlite3"
+            - name: SHERLOCK_SITE_NOTES
+              value: "/etc/sherlock/site.md"
+            - name: TEAM_GRAPHS_FILE
+              value: "/etc/sherlock/team-graphs.txt"
+            - name: SHERLOCK_METRICS_PORT
+              value: "9102"
+            - name: GITHUB_TOKENS_DIR
+              value: "/etc/sherlock-github-tokens"
+          envFrom:
+            - configMapRef:
+                name: sherlock-settings
+                optional: true
+            - secretRef:
+                name: sherlock-secrets
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: site
+              mountPath: /etc/sherlock
+              readOnly: true
+            # One file per GitHub owner; Kubernetes updates them in place, so
+            # a token added to the secret is used without a restart.
+            - name: github-tokens
+              mountPath: /etc/sherlock-github-tokens
+              readOnly: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: sherlock-data
+        - name: site
+          configMap:
+            name: sherlock-site
+            optional: true
+        - name: github-tokens
+          secret:
+            secretName: sherlock-github-tokens
+            optional: true

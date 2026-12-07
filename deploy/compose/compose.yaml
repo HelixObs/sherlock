@@ -1,0 +1,43 @@
+# Sherlock on one machine with Docker Compose.
+#
+#   cp .env.example .env                  # choose the site and image tag
+#   cp secrets.env.example secrets.env    # fill in, keep private
+#   mkdir -m 700 github-tokens            # optional: a file per GitHub owner
+#   docker compose up -d
+#
+# Release or roll back: change SHERLOCK_TAG in .env, then `docker compose up -d`.
+# No inbound ports are needed: Slack is an outbound Socket Mode connection.
+# The HTTP API and metrics are published on localhost only.
+name: sherlock
+
+services:
+  sherlock:
+    image: ghcr.io/helixobs/sherlock:${SHERLOCK_TAG:?set SHERLOCK_TAG in .env}
+    restart: unless-stopped
+    env_file:
+      - ../sites/${SHERLOCK_SITE:?set SHERLOCK_SITE in .env}/site.env
+      - secrets.env
+    environment:
+      SHERLOCK_DATA_DIR: /data
+      SHERLOCK_SITE_NOTES: /etc/sherlock/site.md
+      TEAM_GRAPHS_FILE: /etc/sherlock/team-graphs.txt
+      KB_CACHE_PATH: /data/kb.sqlite3
+      GITHUB_TOKENS_DIR: /etc/sherlock-github-tokens
+    volumes:
+      - sherlock-data:/data
+      # The site's folder: site.md, and team-graphs.txt if the site has one.
+      - ../sites/${SHERLOCK_SITE}:/etc/sherlock:ro
+      # One file per GitHub owner, named after it, holding its token.
+      - ./github-tokens:/etc/sherlock-github-tokens:ro
+    ports:
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:9102:9102"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8082/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  sherlock-data:

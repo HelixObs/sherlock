@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HelixObs/sherlock/blob/main/formats/graph.schema.json",
+  "title": "System graph",
+  "description": "A site's systems and how they connect, as Sherlock reads it. See formats/graph.md. Other top-level keys (e.g. tours for people) are ignored. This schema is the shape every graph must have (a draft); check_graph.py adds what a reviewed graph also needs and the checks a schema can't express (targets exist, runs_on forms a tree, no network details).",
+  "type": "object",
+  "required": [
+    "nodes"
+  ],
+  "properties": {
+    "generated": {
+      "type": "string",
+      "description": "When the file was built, ISO 8601."
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://"
+    },
+    "kind": {
+      "enum": [
+        "site",
+        "cluster",
+        "host",
+        "service",
+        "operation",
+        "database",
+        "storage",
+        "queue",
+        "web-app",
+        "external"
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "target"
+      ],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "why": {
+          "type": "string",
+          "description": "depends_on: what the node needs the target for."
+        },
+        "what": {
+          "type": "string",
+          "description": "flows_to: what goes along the edge."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "flows_to: this edge deliberately closes a cycle."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Where this connection comes from: the most specific place that shows it."
+        }
+      },
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "doc, wiki, paper, runbook, code, deploy-file, diagram or manual; other words are accepted."
+        },
+        "ref": {
+          "$ref": "#/$defs/url"
+        },
+        "title": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checked": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "deployment": {
+      "type": "object",
+      "required": [
+        "framework"
+      ],
+      "properties": {
+        "framework": {
+          "enum": [
+            "docker-swarm",
+            "docker-compose",
+            "kubernetes",
+            "systemd",
+            "cron",
+            "other",
+            "unknown"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "stack": {
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/url"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "summary"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One sentence."
+        },
+        "description": {
+          "type": "string"
+        },
+        "runs_on": {
+          "$ref": "#/$defs/id"
+        },
+        "part_of": {
+          "$ref": "#/$defs/id"
+        },
+        "repo": {
+          "$ref": "#/$defs/url"
+        },
+        "docs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/url"
+          }
+        },
+        "runbook": {
+          "$ref": "#/$defs/url"
+        },
+        "logs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "config": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/url"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "url"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "url": {
+                "$ref": "#/$defs/url"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        },
+        "flows_to": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        },
+        "deployment": {
+          "$ref": "#/$defs/deployment"
+        },
+        "review": {
+          "type": "string",
+          "description": "What still needs checking. Present = not yet confirmed."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "path": {
+          "type": "string",
+          "description": "Where the node was authored, relative to the graph's source; set by a build, not by hand."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

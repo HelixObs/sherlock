@@ -1,0 +1,7 @@
+# The storage class for Sherlock's data volume (one SQLite file).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sherlock-data
+spec:
+  storageClassName: standard

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.env
+deploy/compose/secrets.env
+deploy/compose/github-tokens/
+
+# Site folders hold one site's settings; keep them out of this repo.
+deploy/sites/*
+!deploy/sites/example/

@@ -1,0 +1,24 @@
+# Copy this folder to deploy/sites/<your-site>/, or to a private repo of
+# your own and change ../../base to
+#   https://github.com/HelixObs/sherlock//deploy/base?ref=<full commit sha>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sherlock
+resources:
+  - ../../base
+  # - servicemonitor.yaml   # if the cluster runs the Prometheus Operator
+images:
+  - name: ghcr.io/helixobs/sherlock
+    newTag: full-commit-sha
+configMapGenerator:
+  # Names get a content hash, so changing site.md or site.env and applying
+  # restarts Sherlock with the new values.
+  - name: sherlock-site
+    files:
+      - site.md
+      - team-graphs.txt
+  - name: sherlock-settings
+    envs:
+      - site.env
+patches:
+  - path: storage.yaml
