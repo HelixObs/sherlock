@@ -141,6 +141,40 @@ docker compose exec sherlock sqlite3 -header /data/sherlock.db "$Q"             
 sudo sqlite3 -header /var/lib/sherlock/sherlock.db "$Q"                               # systemd
 ```
 
+## Access and security
+
+**Slack.** Sherlock connects with Bolt in Socket Mode: an outbound websocket
+opened with the app-level token (`SLACK_APP_TOKEN`, scope
+`connections:write`), with replies posted using the bot token
+(`SLACK_BOT_TOKEN`). Slack never calls in, so there is no public endpoint
+to protect. The Slack app needs:
+
+| | |
+|---|---|
+| Events | `app_mention`, `message.im` |
+| Bot scopes | `app_mentions:read`, `chat:write`, `channels:history`, `groups:history`, `im:history`, `channels:read`, `groups:read`, `im:read`, `users:read` |
+
+**Who can ask.** Anyone in the workspace who can DM the bot or @-mention it
+in a channel it has been added to. Sherlock has no allowlist of its own;
+choose its channels with that in mind. In a Slack Connect channel, members
+of the other organisation can ask too. Leave the app's public distribution
+off (Manage Distribution at api.slack.com), so it can only be installed in
+your workspace.
+
+**The HTTP API has no authentication.** `/chat`, `/chat/{id}/reply` and
+`/health` answer anyone who can reach the port, so keep it internal: no
+ingress or public load balancer (the Kubernetes base uses a ClusterIP
+service), and on a shared cluster add a NetworkPolicy that admits only your
+metrics scraper. Slack needs no inbound traffic at all.
+
+**Secrets.** The Slack tokens, the Anthropic key and the GitHub tokens live
+in `sherlock-secrets` (or `secrets.env`), never in the site folder; see
+`deploy/secret.example.yaml`. Give the GitHub tokens read-only access to
+the repos Sherlock reads.
+
+**Accountability.** Every answer is written to the audit log with who asked
+and in which channel (see above).
+
 ## Safety, in short
 
 - **Read-only by design.** No tool changes anything or reads live state.
